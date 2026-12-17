@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { sair } from '@/lib/sessao';
 
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -9,13 +10,13 @@ export const useAuth = () => {
 
   useEffect(() => {
     // Set up auth state listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
-      }
-    );
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
 
     // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -50,11 +51,11 @@ export const useAuth = () => {
     return { data, error };
   };
 
-  const signOut = async () => {
+  /** Sai e volta para a tela de login, com a sessão limpa (ver `sair`). */
+  const signOut = async (opcoes: { aviso?: string } = {}) => {
     setLoading(true);
-    const { error } = await supabase.auth.signOut();
-    setLoading(false);
-    return { error };
+    await sair(supabase, opcoes);
+    return { error: null };
   };
 
   return {

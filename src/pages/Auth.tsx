@@ -1,4 +1,12 @@
 import React, { useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import {
+  AVISO_CONTA_SERVICO,
+  MENSAGEM_CONTA_SERVICO,
+  consumirAvisoLogin,
+  ehContaDeServico,
+  sair,
+} from '@/lib/sessao';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,13 +24,23 @@ export const Auth = () => {
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  // Aviso deixado por uma saída forçada (ex.: tentativa com a conta do bot).
+  const [aviso] = useState(() => consumirAvisoLogin());
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const { error } = isLogin ? await signIn(email, password) : await signUp(email, password);
+      const { data, error } = isLogin
+        ? await signIn(email, password)
+        : await signUp(email, password);
+
+      // A conta dos bots entra só pelos scripts: sai na hora, com o aviso.
+      if (!error && ehContaDeServico(data.user?.email ?? email)) {
+        await sair(supabase, { aviso: AVISO_CONTA_SERVICO });
+        return;
+      }
 
       if (error) {
         toast({
@@ -59,6 +77,15 @@ export const Auth = () => {
           <CardDescription>{isLogin ? 'Entre na sua conta' : 'Crie sua conta'}</CardDescription>
         </CardHeader>
         <CardContent>
+          {aviso === AVISO_CONTA_SERVICO && (
+            <div
+              role="alert"
+              data-testid="aviso-conta-servico"
+              className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            >
+              {MENSAGEM_CONTA_SERVICO}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
