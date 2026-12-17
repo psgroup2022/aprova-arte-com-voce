@@ -7,7 +7,52 @@ AprovaArte e imprime o link do cliente. Depois, outro comando lê as respostas.
 O bot entra como **um membro da equipe** (e-mail e senha), sob as mesmas regras
 de acesso de uma pessoa no painel. **Nunca com a service_role.**
 
-## 1. Manifesto na pasta do job
+## 0. Sem manifesto: direto da pasta do job (recomendado)
+
+Se a pasta de entrega não tem `aprovaarte.json`, o script lê o `.docx` de
+briefing com o `textutil` do macOS e monta o manifesto sozinho:
+
+```bash
+npm run publicar:pauta -- ".../@CRIAÇÃO MIRADOR/2027/BRB/7767 - Redes sociais janeiro/04 Enviar" --dry-run
+```
+
+- **Peças:** cada linha `DD/MM – tema` do docx (também `DD/MM (seg.) – tema`)
+  é uma peça; o texto depois de `Legenda:` é a legenda, e as linhas com `#`
+  são as hashtags.
+- **Artes:** casadas pela data no nome do arquivo: `7767-15-01-feed.png`,
+  `7767-28-01-story.png`, `card-03_08-01_tema.png`. Feed e story do mesmo dia
+  viram duas peças (estático e story); vários feeds do mesmo dia
+  (`…-feed-1`, `…-feed-2`) viram carrossel.
+- **Expresso:** `Expresso nº 70` casa com `…-Expresso-70-…png` e vira peça
+  de e-mail; sem `Legenda:`, usa a observação da peça (com aviso). Como os
+  Expresso são feitos à mão, **sem a arte na pasta ele fica de fora com aviso**,
+  sem travar a publicação.
+- **Story:** vai **sem legenda**, a não ser que a entrada do docx tenha um
+  bloco próprio:
+
+  ```
+  28/01 – Proteção de dados
+  Legenda:
+  Texto do feed…
+  #Hashtags
+  Story:
+  Texto curto do story.
+  ```
+
+- **Ignorados:** prévia (`Previa`), `.zip` e o próprio docx.
+- **Cliente, ano e título:** vêm do caminho (`…/2027/BRB/7767 - Redes sociais
+janeiro/…`). Fora dessa estrutura, use `--cliente brb --ano 2027
+--titulo "…"`. Também aceita `--prazo AAAA-MM-DD`, `--validade-dias 30` e
+  `--docx arquivo.docx` (quando houver mais de um).
+- **Para com erro** se alguma peça (fora story e Expresso) ficar sem arte, se faltar legenda a quem não é story, se sobrar
+  arte sem peça no docx ou se duas peças do mesmo dia disputarem a mesma arte.
+  Avisa (sem parar) quando a legenda tem `XX` a preencher.
+- **O `--dry-run` não grava nada na pasta** (`--salvar` grava o
+  `aprovaarte.json` para conferência). Ao publicar de verdade, o manifesto é
+  gravado na pasta com o `pauta_id`: rodar de novo depois dos ajustes vira a
+  versão seguinte da mesma pauta, com o mesmo link.
+
+## 1. Manifesto escrito à mão (opcional)
 
 Arquivo `aprovaarte.json` dentro da pasta de entrega, por exemplo
 `…/@CRIAÇÃO MIRADOR/2027/BRB/7767 - Redes sociais janeiro/04 Enviar/V2/aprovaarte.json`:
