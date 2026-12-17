@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error script de build em JS puro, sem tipos
 import {
   ehLocal,
   lerEnv,
