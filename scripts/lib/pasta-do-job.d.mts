@@ -8,6 +8,8 @@ export interface Entrada {
   hashtags: string;
   observacao: string;
   expresso: number | null;
+  story: string;
+  storyHashtags: string;
 }
 export interface PecaGerada {
   id: string;

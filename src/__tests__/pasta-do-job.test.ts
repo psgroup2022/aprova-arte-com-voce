@@ -137,6 +137,9 @@ describe('montarManifesto', () => {
       ['P05', '2027-01-21', 'story', '7767-21-01-story.png'],
     ]);
     expect(manifesto.pecas[2].legenda).toMatch(/PROVA PARA REVISÃO/);
+    // o story não repete a legenda do feed
+    expect(manifesto.pecas[3].legenda).toMatch(/informativo de dezembro/);
+    expect(manifesto.pecas[4]).toMatchObject({ tipo: 'story', legenda: '', hashtags: '' });
     expect(avisos.join('\n')).toMatch(/Expresso nº 70.*observação/);
     expect(avisos.join('\n')).toMatch(/"XX"/);
     // o manifesto gerado passa pela mesma validação do manifesto escrito à mão
@@ -196,6 +199,48 @@ describe('montarManifesto', () => {
     expect(tudo).toMatch(/10\/01 – Sem legenda nenhuma: sem legenda no docx/);
     expect(tudo).toMatch(/--cliente/);
     expect(tudo).toMatch(/--ano/);
+  });
+
+  it('Expresso sem arte na pasta fica de fora com aviso, sem erro', () => {
+    const { manifesto, erros, avisos } = montarManifesto({
+      texto: BRB,
+      arquivos: ['7767-04-01-feed.png', '7767-06-01-feed.png', '7767-21-01-feed.png'],
+      ano: 2027,
+      cliente: 'brb',
+      titulo: 't',
+    });
+    expect(erros).toEqual([]);
+    expect(manifesto.pecas.some((p) => p.tipo === 'email')).toBe(false);
+    expect(avisos.join('\n')).toMatch(/Expresso nº 70.*sem arte na pasta; ficou de fora/);
+  });
+
+  it('story com texto próprio no docx usa esse texto', () => {
+    const texto =
+      '28/01 – Proteção de dados\n\nLegenda:\nLegenda do feed.\n#Feed\nStory:\nTexto curto do story.\n#Story\n';
+    const { manifesto, erros } = montarManifesto({
+      texto,
+      arquivos: ['x-28-01-feed.png', 'x-28-01-story.png'],
+      ano: 2027,
+      cliente: 'c',
+      titulo: 't',
+    });
+    expect(erros).toEqual([]);
+    expect(manifesto.pecas.map((p) => [p.tipo, p.legenda, p.hashtags])).toEqual([
+      ['estatico', 'Legenda do feed.', '#Feed'],
+      ['story', 'Texto curto do story.', '#Story'],
+    ]);
+  });
+
+  it('entrada só com story não exige legenda', () => {
+    const { erros, manifesto } = montarManifesto({
+      texto: '30/01 – Só story\n',
+      arquivos: ['x-30-01-story.png'],
+      ano: 2027,
+      cliente: 'c',
+      titulo: 't',
+    });
+    expect(erros).toEqual([]);
+    expect(resumoDoManifesto(manifesto)).toContain('(sem legenda)');
   });
 
   it('duas peças não-Expresso no mesmo dia com arte: ambíguo', () => {

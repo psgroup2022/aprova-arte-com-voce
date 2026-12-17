@@ -24,13 +24,27 @@ npm run publicar:pauta -- ".../@CRIAÇÃO MIRADOR/2027/BRB/7767 - Redes sociais 
   viram duas peças (estático e story); vários feeds do mesmo dia
   (`…-feed-1`, `…-feed-2`) viram carrossel.
 - **Expresso:** `Expresso nº 70` casa com `…-Expresso-70-…png` e vira peça
-  de e-mail; sem `Legenda:`, usa a observação da peça (com aviso).
+  de e-mail; sem `Legenda:`, usa a observação da peça (com aviso). Como os
+  Expresso são feitos à mão, **sem a arte na pasta ele fica de fora com aviso**,
+  sem travar a publicação.
+- **Story:** vai **sem legenda**, a não ser que a entrada do docx tenha um
+  bloco próprio:
+
+  ```
+  28/01 – Proteção de dados
+  Legenda:
+  Texto do feed…
+  #Hashtags
+  Story:
+  Texto curto do story.
+  ```
+
 - **Ignorados:** prévia (`Previa`), `.zip` e o próprio docx.
 - **Cliente, ano e título:** vêm do caminho (`…/2027/BRB/7767 - Redes sociais
 janeiro/…`). Fora dessa estrutura, use `--cliente brb --ano 2027
 --titulo "…"`. Também aceita `--prazo AAAA-MM-DD`, `--validade-dias 30` e
   `--docx arquivo.docx` (quando houver mais de um).
-- **Para com erro** se alguma peça ficar sem arte ou sem legenda, se sobrar
+- **Para com erro** se alguma peça (fora story e Expresso) ficar sem arte, se faltar legenda a quem não é story, se sobrar
   arte sem peça no docx ou se duas peças do mesmo dia disputarem a mesma arte.
   Avisa (sem parar) quando a legenda tem `XX` a preencher.
 - **O `--dry-run` não grava nada na pasta** (`--salvar` grava o

@@ -86,7 +86,8 @@ const { pecas, erros: faltando } = await carregarConteudo(manifesto, pasta, {
   lerTexto: async (c) => readFileSync(c, 'utf-8'),
 });
 if (faltando.length) falhar(`Faltam arquivos:\n  - ${faltando.join('\n  - ')}`);
-const semLegenda = pecas.filter((p) => !p.legenda);
+// Story pode ir sem legenda; o resto não.
+const semLegenda = pecas.filter((p) => !p.legenda && p.tipo !== 'story');
 if (semLegenda.length) falhar(`Peças sem legenda: ${semLegenda.map((p) => p.id).join(', ')}`);
 const semArte = pecas.filter((p) => !p.caminhos.length);
 if (semArte.length) falhar(`Peças sem arte: ${semArte.map((p) => p.id).join(', ')}`);

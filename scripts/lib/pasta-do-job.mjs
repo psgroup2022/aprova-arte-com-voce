@@ -30,7 +30,7 @@ const limpar = (s) => s.replace(/ /g, ' ').replace(/[ \t]+$/g, '');
 
 /**
  * Entradas do docx, na ordem em que aparecem.
- * { dia, mes, tema, legenda, hashtags, temLegenda, observacao, expresso }
+ * { dia, mes, tema, legenda, hashtags, temLegenda, observacao, expresso, story, storyHashtags }
  */
 export function lerEntradas(texto) {
   const linhas = texto.replace(/\r\n?/g, '\n').split('\n').map(limpar);
@@ -38,17 +38,26 @@ export function lerEntradas(texto) {
   let atual = null;
   const fechar = () => {
     if (!atual) return;
-    const corpo = atual.linhas;
+    // Texto próprio do story: um bloco "Story:" (ou "Texto do story:") na
+    // entrada. Sem ele, o story vai sem legenda — não repete a do feed.
+    const iStory = atual.linhas.findIndex((l) => /^\s*(texto\s+d[oe]\s+)?stor(y|ies)\s*:?\s*$/i.test(l));
+    const corpo = iStory >= 0 ? atual.linhas.slice(0, iStory) : atual.linhas;
+    const blocoStory = iStory >= 0 ? atual.linhas.slice(iStory + 1) : [];
     const iLeg = corpo.findIndex((l) => /^\s*legenda\s*:?\s*$/i.test(l));
     const depois = iLeg >= 0 ? corpo.slice(iLeg + 1) : [];
     const antes = iLeg >= 0 ? corpo.slice(0, iLeg) : corpo;
-    const hashtags = depois.filter((l) => /^\s*#/.test(l)).map((l) => l.trim()).join(' ');
-    const legenda = depois
-      .filter((l) => !/^\s*#/.test(l))
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+    const juntar = (ls) =>
+      ls
+        .filter((l) => !/^\s*#/.test(l))
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    const tags = (ls) => ls.filter((l) => /^\s*#/.test(l)).map((l) => l.trim()).join(' ');
+    const hashtags = tags(depois);
+    const legenda = juntar(depois);
     entradas.push({
+      story: juntar(blocoStory),
+      storyHashtags: tags(blocoStory),
       dia: atual.dia,
       mes: atual.mes,
       tema: atual.tema,
@@ -148,10 +157,17 @@ export function montarManifesto({ texto, arquivos, ano, cliente, titulo }) {
       }
     }
     artes.forEach((a) => usados.add(a.nome));
-    if (!artes.length) erros.push(`${rotulo}: sem arte na pasta.`);
+    if (!artes.length) {
+      // O Expresso é feito à mão: só entra quando a arte já está na pasta.
+      if (e.expresso) avisos.push(`${rotulo}: sem arte na pasta; ficou de fora desta pauta.`);
+      else erros.push(`${rotulo}: sem arte na pasta.`);
+      continue;
+    }
 
+    // Legenda é exigida de quem não é story (o story tem a própria, ou nenhuma).
+    const precisaLegenda = artes.some((a) => a.formato !== 'story');
     let legenda = e.legenda;
-    if (!e.temLegenda || !legenda) {
+    if (precisaLegenda && (!e.temLegenda || !legenda)) {
       if (e.expresso && e.observacao) {
         legenda = e.observacao;
         avisos.push(`${rotulo}: sem "Legenda:" no docx; usei a observação da peça (Expresso é e-mail).`);
@@ -159,7 +175,8 @@ export function montarManifesto({ texto, arquivos, ano, cliente, titulo }) {
         erros.push(`${rotulo}: sem legenda no docx.`);
       }
     }
-    if (/\bXX\b/.test(legenda)) avisos.push(`${rotulo}: a legenda tem "XX" (dado a preencher).`);
+    if (precisaLegenda && /\bXX\b/.test(legenda)) avisos.push(`${rotulo}: a legenda tem "XX" (dado a preencher).`);
+    if (e.story && /\bXX\b/.test(e.story)) avisos.push(`${rotulo}: o texto do story tem "XX" (dado a preencher).`);
 
     // Uma peça por formato: o feed e o story do mesmo dia são aprovados separados.
     const porFormato = new Map();
@@ -171,8 +188,8 @@ export function montarManifesto({ texto, arquivos, ano, cliente, titulo }) {
         tipo,
         data: ano ? `${ano}-${dd(e.mes)}-${dd(e.dia)}` : null,
         arquivos: lista.map((a) => a.nome),
-        legenda,
-        hashtags: e.hashtags,
+        legenda: formato === 'story' ? e.story : legenda,
+        hashtags: formato === 'story' ? e.storyHashtags : e.hashtags,
         tema: e.tema,
         _ordem: `${dd(e.mes)}${dd(e.dia)}-${formato === 'feed' ? 0 : formato === 'story' ? 1 : 2}`,
       });
@@ -203,7 +220,9 @@ export function resumoDoManifesto(manifesto, { largura = 70 } = {}) {
     const inicio = (p.legenda ?? '').replace(/\s+/g, ' ').trim();
     linhas.push(
       `  ${p.id}  ${p.data ?? '—'}  ${p.tipo.padEnd(9)} ${p.arquivos.join(', ')}`,
-      `       “${inicio.length > largura ? `${inicio.slice(0, largura)}…` : inicio}”${p.hashtags ? `  ${p.hashtags.split(' ').length} hashtag(s)` : ''}`,
+      inicio
+        ? `       “${inicio.length > largura ? `${inicio.slice(0, largura)}…` : inicio}”${p.hashtags ? `  ${p.hashtags.split(' ').length} hashtag(s)` : ''}`
+        : '       (sem legenda)',
     );
   }
   return linhas.join('\n');
