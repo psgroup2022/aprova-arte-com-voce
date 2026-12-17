@@ -65,6 +65,19 @@ describe('Auth', () => {
     expect(sair).not.toHaveBeenCalled();
   });
 
+  it('o aviso sobrevive a uma renderização descartada (inicializador sem efeito colateral)', () => {
+    sessionStorage.setItem(AVISO_LOGIN_KEY, AVISO_CONTA_SERVICO);
+    // Renderizar não apaga: só o efeito, depois de montado.
+    const { unmount } = render(
+      <MemoryRouter>
+        <Auth />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('aviso-conta-servico')).toBeTruthy();
+    expect(sessionStorage.getItem(AVISO_LOGIN_KEY)).toBeNull();
+    unmount();
+  });
+
   it('depois da saída forçada, mostra o aviso uma vez', () => {
     sessionStorage.setItem(AVISO_LOGIN_KEY, AVISO_CONTA_SERVICO);
     const { unmount } = render(

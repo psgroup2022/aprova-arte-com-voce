@@ -76,13 +76,27 @@ export const sair = async (client: SupabaseClient, opcoes: OpcoesSair = {}) => {
   irPara('/auth');
 };
 
-/** Lê e apaga o aviso deixado por `sair()`. */
-export const consumirAvisoLogin = (): string | null => {
+/** Lê o aviso deixado por `sair()`, sem apagar (pode rodar em renderização). */
+export const lerAvisoLogin = (): string | null => {
   try {
-    const aviso = window.sessionStorage.getItem(AVISO_LOGIN_KEY);
-    if (aviso) window.sessionStorage.removeItem(AVISO_LOGIN_KEY);
-    return aviso;
+    return window.sessionStorage.getItem(AVISO_LOGIN_KEY);
   } catch {
     return null;
   }
+};
+
+/** Apaga o aviso: chamar num efeito, depois de mostrado. */
+export const apagarAvisoLogin = () => {
+  try {
+    window.sessionStorage.removeItem(AVISO_LOGIN_KEY);
+  } catch {
+    /* sem sessionStorage: nada a apagar */
+  }
+};
+
+/** Lê e apaga o aviso deixado por `sair()`. Fora de renderização. */
+export const consumirAvisoLogin = (): string | null => {
+  const aviso = lerAvisoLogin();
+  if (aviso) apagarAvisoLogin();
+  return aviso;
 };
