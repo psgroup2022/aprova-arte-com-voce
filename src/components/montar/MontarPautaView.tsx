@@ -11,7 +11,9 @@ import type {
   Peca,
   Versao,
 } from '@/lib/montarPauta';
+import type { PecaDoLote } from '@/lib/lotePauta';
 import { EditorPeca } from './EditorPeca';
+import { ImportarLote } from './ImportarLote';
 import { RespostasDoCliente } from './RespostasDoCliente';
 
 /**
@@ -57,6 +59,9 @@ export interface MontarPautaViewProps {
   onNovaVersao: () => void;
   onPublicar: () => void;
   onNovaPeca: (dados: DadosPeca, arquivos: File[]) => void;
+  /** Várias peças de uma vez (docx do briefing ou várias artes). Sem ela, o painel some. */
+  onCriarLote?: (pecas: PecaDoLote[]) => Promise<void>;
+  progressoLote?: { feitas: number; total: number } | null;
   onSalvarPeca: (peca: Peca, dados: DadosPeca) => void;
   onRemoverPeca: (peca: Peca) => void;
   onEnviarArtes: (peca: Peca, arquivos: File[]) => void;
@@ -182,6 +187,18 @@ export const MontarPautaView = (props: MontarPautaViewProps) => {
 
           {aba === 'pecas' ? (
             <div className="space-y-4">
+              {!somenteLeitura && props.onCriarLote && (
+                <ImportarLote
+                  referencia={
+                    pauta.data_prazo
+                      ? new Date(`${pauta.data_prazo.slice(0, 10)}T12:00:00`)
+                      : undefined
+                  }
+                  entraNoAr={editando && !modo.rascunho && Boolean(ativa)}
+                  progresso={props.progressoLote}
+                  onCriar={props.onCriarLote}
+                />
+              )}
               {pecas.map((peca) => (
                 <EditorPeca
                   key={peca.id}

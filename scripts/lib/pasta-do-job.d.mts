@@ -28,6 +28,7 @@ export interface ManifestoGerado {
   pecas: PecaGerada[];
 }
 export function lerEntradas(texto: string): Entrada[];
+export function cabecalhoDaPeca(linha: string): { dia: number; mes: number; tema: string } | null;
 export function tituloDoTexto(texto: string): string | null;
 export function classificarArquivo(
   nome: string,

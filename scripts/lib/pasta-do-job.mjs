@@ -29,6 +29,19 @@ const EXPRESSO = /expresso\s*(?:n[º°o.]?\s*)?(\d+)/i;
 const limpar = (s) => s.replace(/ /g, ' ').replace(/[ \t]+$/g, '');
 
 /**
+ * A linha abre uma peça? { dia, mes, tema } ou null. O painel usa a mesma regra
+ * para saber a que peça pertence cada imagem embutida no docx.
+ */
+export function cabecalhoDaPeca(linha) {
+  const m = CABECALHO.exec(limpar(linha));
+  if (!m) return null;
+  const dia = Number(m[1]);
+  const mes = Number(m[2]);
+  if (dia < 1 || dia > 31 || mes < 1 || mes > 12) return null;
+  return { dia, mes, tema: m[3].replace(/:\s*$/, '') };
+}
+
+/**
  * Entradas do docx, na ordem em que aparecem.
  * { dia, mes, tema, legenda, hashtags, temLegenda, observacao, expresso, story, storyHashtags }
  */
@@ -70,12 +83,10 @@ export function lerEntradas(texto) {
     atual = null;
   };
   for (const linha of linhas) {
-    const m = CABECALHO.exec(linha);
-    const dia = m ? Number(m[1]) : 0;
-    const mes = m ? Number(m[2]) : 0;
-    if (m && dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12) {
+    const c = cabecalhoDaPeca(linha);
+    if (c) {
       fechar();
-      atual = { dia, mes, tema: m[3].replace(/:\s*$/, ''), linhas: [] };
+      atual = { ...c, linhas: [] };
     } else if (atual) atual.linhas.push(linha);
   }
   fechar();
