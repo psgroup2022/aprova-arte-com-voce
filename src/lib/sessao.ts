@@ -17,9 +17,21 @@ export const ehContaDeServico = (email: string | null | undefined): boolean => {
   return CONTAS_DE_SERVICO.includes(e) || /^bot[-_.]/.test(e);
 };
 
-/** Aviso que a tela de login mostra depois de uma saída forçada. */
-export const AVISO_LOGIN_KEY = 'aprovaarte:aviso-login';
+/**
+ * Aviso que a tela de login mostra depois de uma saída forçada. Vai na URL da
+ * recarga (`/auth?aviso=...`), não no sessionStorage: ao sair, a tela de login
+ * da página antiga monta antes da recarga e consumia o aviso guardado, e a
+ * página nova abria sem ele (visto em produção).
+ */
+export const AVISO_PARAM = 'aviso';
 export const AVISO_CONTA_SERVICO = 'conta-servico';
+const AVISOS_CONHECIDOS = [AVISO_CONTA_SERVICO];
+
+/** O aviso da URL da tela de login, se for um dos conhecidos. */
+export const avisoDaUrl = (search: string): string | null => {
+  const aviso = new URLSearchParams(search).get(AVISO_PARAM);
+  return aviso && AVISOS_CONHECIDOS.includes(aviso) ? aviso : null;
+};
 
 export const MENSAGEM_CONTA_SERVICO =
   'Esta é a conta de serviço dos bots: ela só entra pelos scripts, não pelo painel. Entre com a sua conta.';
@@ -66,37 +78,5 @@ export const sair = async (client: SupabaseClient, opcoes: OpcoesSair = {}) => {
   } catch {
     /* sem localStorage (modo privado restrito): a recarga ainda resolve a memória */
   }
-  if (aviso) {
-    try {
-      window.sessionStorage.setItem(AVISO_LOGIN_KEY, aviso);
-    } catch {
-      /* sem sessionStorage: sai sem o aviso */
-    }
-  }
-  irPara('/auth');
-};
-
-/** Lê o aviso deixado por `sair()`, sem apagar (pode rodar em renderização). */
-export const lerAvisoLogin = (): string | null => {
-  try {
-    return window.sessionStorage.getItem(AVISO_LOGIN_KEY);
-  } catch {
-    return null;
-  }
-};
-
-/** Apaga o aviso: chamar num efeito, depois de mostrado. */
-export const apagarAvisoLogin = () => {
-  try {
-    window.sessionStorage.removeItem(AVISO_LOGIN_KEY);
-  } catch {
-    /* sem sessionStorage: nada a apagar */
-  }
-};
-
-/** Lê e apaga o aviso deixado por `sair()`. Fora de renderização. */
-export const consumirAvisoLogin = (): string | null => {
-  const aviso = lerAvisoLogin();
-  if (aviso) apagarAvisoLogin();
-  return aviso;
+  irPara(aviso ? `/auth?${AVISO_PARAM}=${encodeURIComponent(aviso)}` : '/auth');
 };

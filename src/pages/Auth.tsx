@@ -3,8 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import {
   AVISO_CONTA_SERVICO,
   MENSAGEM_CONTA_SERVICO,
-  apagarAvisoLogin,
-  lerAvisoLogin,
+  avisoDaUrl,
   ehContaDeServico,
   sair,
 } from '@/lib/sessao';
@@ -14,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 
 export const Auth = () => {
@@ -25,14 +24,13 @@ export const Auth = () => {
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  // Aviso deixado por uma saída forçada (ex.: tentativa com a conta do bot).
-  // O inicializador só lê: o React pode descartar uma renderização e rodá-lo de
-  // novo, e se ele apagasse, a segunda leitura voltaria vazia (foi o que
-  // aconteceu em produção). Apagar fica para o efeito, que roda uma vez montado.
-  const [aviso] = useState(() => lerAvisoLogin());
+  // Aviso de uma saída forçada (ex.: a conta do bot), vindo na URL da recarga.
+  // Guardado no estado e tirado da URL, para não reaparecer ao recarregar.
+  const location = useLocation();
+  const [aviso] = useState(() => avisoDaUrl(location.search));
   useEffect(() => {
-    if (aviso) apagarAvisoLogin();
-  }, [aviso]);
+    if (avisoDaUrl(location.search)) navigate('/auth', { replace: true });
+  }, [location.search, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
