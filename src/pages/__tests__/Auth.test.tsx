@@ -19,7 +19,7 @@ vi.mock('react-router-dom', async (orig) => ({
 }));
 
 import { Auth } from '../Auth';
-import { AVISO_CONTA_SERVICO, AVISO_LOGIN_KEY } from '@/lib/sessao';
+import { AVISO_CONTA_SERVICO } from '@/lib/sessao';
 
 const entrar = (email: string) => {
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });
@@ -65,33 +65,23 @@ describe('Auth', () => {
     expect(sair).not.toHaveBeenCalled();
   });
 
-  it('o aviso sobrevive a uma renderização descartada (inicializador sem efeito colateral)', () => {
-    sessionStorage.setItem(AVISO_LOGIN_KEY, AVISO_CONTA_SERVICO);
-    // Renderizar não apaga: só o efeito, depois de montado.
-    const { unmount } = render(
-      <MemoryRouter>
-        <Auth />
-      </MemoryRouter>,
-    );
-    expect(screen.getByTestId('aviso-conta-servico')).toBeTruthy();
-    expect(sessionStorage.getItem(AVISO_LOGIN_KEY)).toBeNull();
-    unmount();
-  });
-
-  it('depois da saída forçada, mostra o aviso uma vez', () => {
-    sessionStorage.setItem(AVISO_LOGIN_KEY, AVISO_CONTA_SERVICO);
-    const { unmount } = render(
-      <MemoryRouter>
+  it('com ?aviso=conta-servico na URL, mostra o aviso e limpa a URL', () => {
+    render(
+      <MemoryRouter initialEntries={['/auth?aviso=conta-servico']}>
         <Auth />
       </MemoryRouter>,
     );
     expect(screen.getByTestId('aviso-conta-servico').textContent).toMatch(/conta de serviço/);
-    unmount();
+    expect(navigate).toHaveBeenCalledWith('/auth', { replace: true });
+  });
+
+  it('sem aviso na URL (ou desconhecido), nada de aviso', () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/auth?aviso=qualquer']}>
         <Auth />
       </MemoryRouter>,
     );
     expect(screen.queryByTestId('aviso-conta-servico')).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

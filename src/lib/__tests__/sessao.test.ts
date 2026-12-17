@@ -2,8 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   AVISO_CONTA_SERVICO,
-  AVISO_LOGIN_KEY,
-  consumirAvisoLogin,
+  avisoDaUrl,
   ehContaDeServico,
   limparSessaoLocal,
   sair,
@@ -73,17 +72,23 @@ describe('sair', () => {
     expect(irPara).toHaveBeenCalledTimes(2);
   });
 
-  it('deixa o aviso para a tela de login, que o lê uma vez só', async () => {
+  it('leva o aviso na URL da recarga (sem storage, que a página antiga consumia)', async () => {
+    const irPara = vi.fn();
     await sair(
       clienteCom(() => Promise.resolve({ error: null })),
       {
         aviso: AVISO_CONTA_SERVICO,
-        irPara: () => {},
+        irPara,
       },
     );
-    expect(sessionStorage.getItem(AVISO_LOGIN_KEY)).toBe(AVISO_CONTA_SERVICO);
-    expect(consumirAvisoLogin()).toBe(AVISO_CONTA_SERVICO);
-    expect(consumirAvisoLogin()).toBeNull();
+    expect(irPara).toHaveBeenCalledWith('/auth?aviso=conta-servico');
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('avisoDaUrl só aceita aviso conhecido', () => {
+    expect(avisoDaUrl('?aviso=conta-servico')).toBe(AVISO_CONTA_SERVICO);
+    expect(avisoDaUrl('?aviso=<script>')).toBeNull();
+    expect(avisoDaUrl('')).toBeNull();
   });
 
   it('limparSessaoLocal só mexe nas chaves do Supabase', () => {
