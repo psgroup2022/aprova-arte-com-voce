@@ -121,4 +121,22 @@ describe('ProtectedRoute', () => {
 
     expect(montar(<App exigeAdmin />).getByTestId('private')).toBeInTheDocument();
   });
+
+  it('conta de serviço (bot) no navegador: avisa e sai com o aviso', () => {
+    const signOut = vi.fn();
+    mockAuth = {
+      user: { id: 'u-bot', email: 'bot-aprovaarte@mirador360.com.br' },
+      loading: false,
+      signOut,
+    };
+    mockProfile = {
+      perfil: perfilDe({ nome: 'Bot de publicação' }),
+      isAdmin: false,
+      loading: false,
+    };
+    const { getByTestId, queryByTestId } = montar();
+    expect(getByTestId('conta-servico').textContent).toMatch(/conta de serviço/i);
+    expect(queryByTestId('private')).toBeNull();
+    expect(signOut).toHaveBeenCalledWith({ aviso: 'conta-servico' });
+  });
 });
