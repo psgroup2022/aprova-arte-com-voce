@@ -17,7 +17,10 @@
     "test:coverage": "vitest run --coverage --reporter=default",
     "test:watch": "vitest",
     "seed:usuarios": "node scripts/seed-usuarios.mjs",
-    "seed:pauta-demo": "node scripts/seed-pauta-demo.mjs"
+    "seed:pauta-demo": "node scripts/seed-pauta-demo.mjs",
+    "publicar:pauta": "node scripts/publicar-pauta.mjs",
+    "respostas:pauta": "node scripts/respostas-pauta.mjs",
+    "test:migrations": "bash scripts/testar-migrations.sh"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.0",

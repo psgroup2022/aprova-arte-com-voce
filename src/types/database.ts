@@ -12,6 +12,15 @@ export interface Cliente {
   criado_por?: string | null;
   created_at: string;
   updated_at: string;
+  /** Marca na tela do cliente (migration 20261218120000). */
+  logo_url?: string | null;
+  cor_primaria?: string | null;
+  cor_secundaria?: string | null;
+  tema?: string | null;
+  /** Endereço do portal: aprova.../<slug>. */
+  slug?: string | null;
+  portal_chave?: string | null;
+  portal_chave_em?: string | null;
 }
 
 export interface Pauta {

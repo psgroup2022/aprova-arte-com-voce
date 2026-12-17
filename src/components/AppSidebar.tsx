@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users2, Settings, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, Users2, Settings, ChevronRight, Building2 } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'Clientes', href: '/clientes', icon: Building2 },
   { name: 'Equipe', href: '/equipe', icon: Users2 },
   { name: 'Configurações', href: '/configuracoes', icon: Settings },
 ];

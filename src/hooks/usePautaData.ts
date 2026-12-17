@@ -43,6 +43,24 @@ export interface ArquivoDaPauta {
   created_at: string;
 }
 
+const BUCKET_ARTES = 'pauta-arquivos';
+const VALIDADE_ASSINATURA_S = 60 * 60;
+const RENOVAR_MS = 45 * 60 * 1000;
+
+/** Caminho no bucket a partir da URL que o squad grava. Mesma regra de
+ *  `public.caminho_da_arte` no banco. */
+export const caminhoDaArte = (url: string): string | null => {
+  const m = url.match(
+    /\/storage\/v1\/object\/(?:public|sign|authenticated)\/pauta-arquivos\/([^?#]+)/,
+  );
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return m[1];
+  }
+};
+
 export const usePautaData = (id: string, client = defaultSupabase) => {
   const queryClient = useQueryClient();
   // Buscar dados reais da pauta
@@ -118,8 +136,56 @@ export const usePautaData = (id: string, client = defaultSupabase) => {
     enabled: !!id,
   });
 
+  /*
+   * URLs assinadas para a equipe.
+   *
+   * Enquanto o bucket `pauta-arquivos` for público, a URL gravada pelo squad
+   * abre e isto é só redundância. Quando ele fechar (ver
+   * supabase/pendentes/README.md), é o que mantém as artes no painel: a policy
+   * `pauta_arquivos_membros_leem` deixa membro logado assinar. Falhou? Fica a
+   * URL de antes.
+   */
+  const { data: urlsAssinadas } = useQuery({
+    queryKey: ['pauta-artes-assinadas', id, blocosData?.length ?? 0],
+    queryFn: async (): Promise<Record<string, string>> => {
+      const artes = (blocosData || []).flatMap((b) => b.itens.flatMap((i) => i.arquivos));
+      const comCaminho = artes
+        .map((a) => ({ id: a.id, caminho: caminhoDaArte(a.url) }))
+        .filter((a): a is { id: string; caminho: string } => Boolean(a.caminho));
+      if (comCaminho.length === 0 || !client.storage) return {};
+      const { data, error } = await client.storage.from(BUCKET_ARTES).createSignedUrls(
+        comCaminho.map((a) => a.caminho),
+        VALIDADE_ASSINATURA_S,
+      );
+      if (error || !data) return {};
+      const urls: Record<string, string> = {};
+      data.forEach((s, i) => {
+        if (s.signedUrl && !s.error) urls[comCaminho[i].id] = s.signedUrl;
+      });
+      return urls;
+    },
+    enabled: Boolean(blocosData && blocosData.length > 0),
+    retry: false,
+    staleTime: RENOVAR_MS,
+    refetchInterval: RENOVAR_MS,
+    refetchOnWindowFocus: false,
+  });
+
+  const blocosAssinados: BlocoComItens[] | undefined =
+    urlsAssinadas && Object.keys(urlsAssinadas).length > 0
+      ? blocosData?.map((b) => ({
+          ...b,
+          itens: b.itens.map((i) => ({
+            ...i,
+            arquivos: i.arquivos.map((a) =>
+              urlsAssinadas[a.id] ? { ...a, url: urlsAssinadas[a.id] } : a,
+            ),
+          })),
+        }))
+      : blocosData;
+
   // Achatar os blocos no formato que as telas consomem
-  const arquivos: ArquivoDaPauta[] = (blocosData || []).flatMap((bloco, blocoIndex) =>
+  const arquivos: ArquivoDaPauta[] = (blocosAssinados || []).flatMap((bloco, blocoIndex) =>
     bloco.itens.flatMap((item, itemIndex) =>
       item.arquivos.map((arquivo, arquivoIndex) => ({
         id: arquivo.id,
@@ -194,7 +260,7 @@ export const usePautaData = (id: string, client = defaultSupabase) => {
   return {
     pauta,
     arquivos,
-    blocos: blocosData || [],
+    blocos: blocosAssinados || [],
     comentarios,
     isLoading,
     error,
