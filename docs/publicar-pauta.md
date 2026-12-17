@@ -7,6 +7,13 @@ AprovaArte e imprime o link do cliente. Depois, outro comando lê as respostas.
 O bot entra como **um membro da equipe** (e-mail e senha), sob as mesmas regras
 de acesso de uma pessoa no painel. **Nunca com a service_role.**
 
+> **Pelo painel, sem linha de comando:** em `/montar/:id`, o cartão "Várias
+> peças de uma vez" lê o mesmo `.docx` no navegador (texto e imagens
+> embutidas), com as mesmas regras deste script, e mostra a prévia de todas as
+> peças antes de criar. Também aceita várias artes soltas (a data sai do nome)
+> e, depois do docx, os PNG da pasta no lugar das imagens comprimidas pelo Word.
+> Código: `src/lib/lerDocx.ts` e `src/lib/lotePauta.ts`.
+
 ## 0. Sem manifesto: direto da pasta do job (recomendado)
 
 Se a pasta de entrega não tem `aprovaarte.json`, o script lê o `.docx` de

@@ -330,16 +330,18 @@ const DECISAO_ZERADA = {
 export const adicionarPeca = async (
   client: Cliente,
   versaoId: string,
-  pecasAtuais: Peca[],
+  pecasAtuais: Array<Pick<Peca, 'ordem' | 'origem_peca_id'>>,
   dados: DadosPeca,
-): Promise<{ blocoId: string; itemId: string }> => {
+): Promise<{ blocoId: string; itemId: string; ordem: number; origemPecaId: string }> => {
+  const ordem = pecasAtuais.length ? Math.max(...pecasAtuais.map((p) => p.ordem)) + 1 : 0;
+  const origemPecaId = proximoIdDePeca(pecasAtuais.map((p) => p.origem_peca_id));
   const { data: bloco, error } = await client
     .from('blocos_material')
     .insert({
       versao_id: versaoId,
       tipo_material: dados.tipo,
-      ordem: pecasAtuais.length ? Math.max(...pecasAtuais.map((p) => p.ordem)) + 1 : 0,
-      origem_peca_id: proximoIdDePeca(pecasAtuais.map((p) => p.origem_peca_id)),
+      ordem,
+      origem_peca_id: origemPecaId,
       data_postagem: dados.data || null,
       status: 'enviado_aprovacao',
     })
@@ -359,7 +361,7 @@ export const adicionarPeca = async (
     .select('id')
     .single();
   falhar(erroItem);
-  return { blocoId, itemId: (item as { id: string }).id };
+  return { blocoId, itemId: (item as { id: string }).id, ordem, origemPecaId };
 };
 
 export const atualizarPeca = async (client: Cliente, peca: Peca, dados: DadosPeca) => {

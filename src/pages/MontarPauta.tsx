@@ -75,6 +75,10 @@ export const MontarPauta = () => {
             m.publicar.mutate();
         }}
         onNovaPeca={(dados, arquivos) => m.novaPeca.mutate({ dados, arquivos })}
+        onCriarLote={async (pecas) => {
+          await m.criarLote.mutateAsync(pecas);
+        }}
+        progressoLote={m.progressoLote}
         onSalvarPeca={(peca, dados) => m.salvarPeca.mutate({ peca, dados })}
         onRemoverPeca={(peca) => m.excluirPeca.mutate(peca)}
         onEnviarArtes={(peca, arquivos) => m.enviarArtes.mutate({ peca, arquivos })}
