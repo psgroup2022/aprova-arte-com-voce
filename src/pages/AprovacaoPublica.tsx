@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,11 +8,17 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertCircle, Check, Link2Off, PenLine, Send } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, Link2Off, PenLine, Send } from 'lucide-react';
 import { ComentariosPontuais } from '@/components/ComentariosPontuais';
 import { useAprovacaoPublica } from '@/hooks/useAprovacaoPublica';
 import { useRevisor } from '@/hooks/useRevisor';
 import { ITEM_LABEL, TIPO_LABEL, type PecaPublica } from '@/types/aprovacao-publica';
+import {
+  AvisoDePrivacidade,
+  ComoRevisar,
+  MolduraDaMarca,
+} from '@/components/cliente/MolduraDaMarca';
+import type { MarcaCliente } from '@/lib/temasCliente';
 
 /**
  * A tela do cliente. Fora do `ProtectedRoute`: quem abre não tem conta.
@@ -38,16 +44,24 @@ const formatarData = (iso: string | null) => {
   return `${dia}/${mes}/${ano}`;
 };
 
-const Moldura = ({ children }: { children: React.ReactNode }) => (
-  <div className="min-h-screen bg-muted/30">
-    {/* A marca vive aqui, e não em cada tela: `Moldura` envolve todos os
-        estados desta página — pedir nome, revisar, link inválido, enviado —
-        e o cliente precisa saber onde está em todos eles. */}
-    <div className="sticky top-0 z-20 border-b bg-card px-6 py-3">
-      <img src="/miracheck.svg" alt="MiraCheck" className="h-6 w-auto" />
-    </div>
-    <div className="mx-auto max-w-7xl px-4 py-8 md:px-6">{children}</div>
-  </div>
+/**
+ * A marca vive aqui, e não em cada tela: `Moldura` envolve todos os estados
+ * desta página — pedir nome, revisar, link inválido, enviado — e o cliente
+ * precisa saber onde está em todos eles. Com a marca do cliente cadastrada,
+ * o topo vira "Mirador × cliente" e as cores/fonte seguem o tema dele.
+ */
+const Moldura = ({
+  children,
+  marca = null,
+  direita,
+}: {
+  children: React.ReactNode;
+  marca?: MarcaCliente | null;
+  direita?: React.ReactNode;
+}) => (
+  <MolduraDaMarca marca={marca} direita={direita}>
+    {children}
+  </MolduraDaMarca>
 );
 
 // ── Identificação ───────────────────────────────────────────────────────────
@@ -306,6 +320,8 @@ const CartaoPeca = ({
 export const AprovacaoPublica = () => {
   const { token = '' } = useParams();
   const { nome, identificado, declarar } = useRevisor();
+  // Veio do portal do cliente? Mostra o caminho de volta à lista de pautas.
+  const voltarAoPortal = (useLocation().state as { portal?: string } | null)?.portal ?? null;
   const {
     pauta,
     pecas,
@@ -378,7 +394,15 @@ export const AprovacaoPublica = () => {
   };
 
   return (
-    <Moldura>
+    <Moldura marca={pauta.marca ?? null}>
+      {voltarAoPortal && (
+        <Link
+          to={voltarAoPortal}
+          className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" /> Todas as pautas
+        </Link>
+      )}
       <header className="mb-6 space-y-3">
         <div>
           <p className="text-sm text-muted-foreground">{pauta.cliente}</p>
@@ -405,6 +429,8 @@ export const AprovacaoPublica = () => {
             que é quando o nome passa a servir para alguma coisa, porque fica
             junto de cada aprovação e de cada apontamento. */}
         {!identificado && <PedirNome onDeclarar={declarar} />}
+
+        {!entregue && <ComoRevisar />}
 
         {entregue && (
           <Alert data-testid="revisao-entregue">
@@ -487,6 +513,7 @@ export const AprovacaoPublica = () => {
           </CardContent>
         </Card>
       )}
+      <AvisoDePrivacidade cliente={pauta.marca?.nome ?? pauta.cliente} />
     </Moldura>
   );
 };

@@ -164,7 +164,7 @@ export const PautaCard = ({ pauta, onDelete, isDeleting }: PautaCardProps) => {
       {/* Actions */}
       <div className="px-5 pb-5">
         <div className="flex items-center gap-2">
-          <Link to={`/pauta/${pauta.id}`} className="flex-1">
+          <Link to={`/montar/${pauta.id}`} className="flex-1">
             <Button variant="outline" size="sm" className="w-full">
               <Eye className="w-4 h-4 mr-2" />
               Visualizar
@@ -189,7 +189,7 @@ export const PautaCard = ({ pauta, onDelete, isDeleting }: PautaCardProps) => {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuItem asChild>
-                  <Link to={`/editar-pauta/${pauta.id}`} className="flex items-center">
+                  <Link to={`/montar/${pauta.id}`} className="flex items-center">
                     <Pencil className="w-4 h-4 mr-2" />
                     Editar pauta
                   </Link>

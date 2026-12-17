@@ -1,0 +1,24 @@
+{
+  "cliente": "brb",
+  "titulo": "Redes sociais · janeiro 2027",
+  "descricao": "Aprove cada peça ou peça ajuste. Toque na arte para apontar um ponto.",
+  "prazo": "2027-01-08",
+  "validade_dias": 30,
+  "pecas": [
+    {
+      "id": "P01",
+      "tipo": "carrossel",
+      "data": "2027-01-05",
+      "arquivos": ["P01_1.png", "P01_2.png", "P01_3.png"],
+      "legenda_arquivo": "P01_legenda.txt",
+      "hashtags": "#PrevidenciaBRB #Planejamento"
+    },
+    {
+      "id": "P02",
+      "tipo": "estatico",
+      "data": "2027-01-07",
+      "arquivos": ["P02.png"],
+      "legenda": "Seu futuro começa com uma decisão simples hoje."
+    }
+  ]
+}

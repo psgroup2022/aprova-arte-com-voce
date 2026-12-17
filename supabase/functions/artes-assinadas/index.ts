@@ -5,7 +5,8 @@
 // a arte precisa chegar por URL assinada. Assinar exige service_role, que não
 // pode ir ao navegador. Esta função é o meio-termo:
 //
-//   POST { token }  →  { urls: { <arquivo_id>: <url assinada> }, expira_em }
+//   POST { token }        →  { urls: { <arquivo_id>: <url assinada> }, expira_em }
+//   POST { slug, chave }  →  { urls: { <token da pauta>: <capa assinada> }, expira_em }
 //
 // Ela pergunta ao banco, com a mesma regra da tela (`pauta_publica`), o que
 // aquele token abre — link revogado ou vencido volta nulo — e assina só esses
@@ -48,55 +49,82 @@ interface Arte {
   caminho: string | null;
 }
 
+/** Assina e devolve { chave → url }. */
+async function assinar(
+  admin: ReturnType<typeof createClient>,
+  itens: Array<{ chave: string; caminho: string }>,
+): Promise<Record<string, string> | null> {
+  if (itens.length === 0) return {};
+  const { data, error } = await admin.storage.from(BUCKET).createSignedUrls(
+    itens.map((i) => decodeURIComponent(i.caminho)),
+    VALIDADE_S,
+  );
+  if (error || !data) return null;
+  const urls: Record<string, string> = {};
+  data.forEach((s, i) => {
+    if (s.signedUrl && !s.error) urls[itens[i].chave] = s.signedUrl;
+  });
+  return urls;
+}
+
+const valido = (v: unknown, min: number, max: number): v is string =>
+  typeof v === 'string' && v.length >= min && v.length <= max;
+
 Deno.serve(async (req) => {
   const origem = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origem) });
   if (req.method !== 'POST') return resposta({ erro: 'Método não permitido.' }, 405, origem);
 
-  let token = '';
+  let corpo: { token?: unknown; slug?: unknown; chave?: unknown };
   try {
-    const corpo = (await req.json()) as { token?: unknown };
-    token = typeof corpo.token === 'string' ? corpo.token : '';
+    corpo = (await req.json()) as typeof corpo;
   } catch {
     return resposta({ erro: 'Corpo inválido.' }, 400, origem);
   }
-  // Mesmo piso do banco. Evita ida ao banco para lixo óbvio.
-  if (token.length < 32 || token.length > 128)
-    return resposta({ erro: 'Link inválido.' }, 404, origem);
 
   const admin = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    {
-      auth: { persistSession: false, autoRefreshToken: false },
-    },
+    { auth: { persistSession: false, autoRefreshToken: false } },
   );
+  const expira_em = new Date(Date.now() + VALIDADE_S * 1000).toISOString();
 
-  const { data, error } = await admin.rpc('pauta_publica', { p_token: token });
+  // Portal do cliente: { slug, chave } → capas das pautas, por token da pauta.
+  if (corpo.slug !== undefined) {
+    if (!valido(corpo.slug, 2, 30) || !valido(corpo.chave, 32, 128))
+      return resposta({ erro: 'Link inválido.' }, 404, origem);
+    const { data, error } = await admin.rpc('portal_cliente', {
+      p_slug: corpo.slug,
+      p_chave: corpo.chave,
+    });
+    if (error) return resposta({ erro: 'Falha ao consultar o portal.' }, 500, origem);
+    if (!data) return resposta({ erro: 'Link inválido.' }, 404, origem);
+    const pautas =
+      (data as { pautas?: Array<{ token: string; capa_caminho: string | null }> }).pautas ?? [];
+    const urls = await assinar(
+      admin,
+      pautas
+        .filter((p) => p.capa_caminho)
+        .map((p) => ({ chave: p.token, caminho: p.capa_caminho! })),
+    );
+    if (!urls) return resposta({ erro: 'Falha ao assinar as artes.' }, 500, origem);
+    return resposta({ urls, expira_em }, 200, origem);
+  }
+
+  // Link da pauta: { token } → artes da pauta, por id da arte.
+  if (!valido(corpo.token, 32, 128)) return resposta({ erro: 'Link inválido.' }, 404, origem);
+  const { data, error } = await admin.rpc('pauta_publica', { p_token: corpo.token });
   if (error) return resposta({ erro: 'Falha ao consultar a pauta.' }, 500, origem);
   if (!data) return resposta({ erro: 'Link inválido.' }, 404, origem);
 
   const pecas = (data as { pecas?: Array<{ arquivos?: Arte[] }> }).pecas ?? [];
-  const artes = pecas
-    .flatMap((p) => p.arquivos ?? [])
-    .filter((a): a is Arte & { caminho: string } => Boolean(a.caminho));
-  if (artes.length === 0) return resposta({ urls: {}, expira_em: null }, 200, origem);
-
-  const caminhos = artes.map((a) => decodeURIComponent(a.caminho));
-  const { data: assinadas, error: erroAssinar } = await admin.storage
-    .from(BUCKET)
-    .createSignedUrls(caminhos, VALIDADE_S);
-  if (erroAssinar || !assinadas)
-    return resposta({ erro: 'Falha ao assinar as artes.' }, 500, origem);
-
-  const urls: Record<string, string> = {};
-  assinadas.forEach((s, i) => {
-    if (s.signedUrl && !s.error) urls[artes[i].id] = s.signedUrl;
-  });
-
-  return resposta(
-    { urls, expira_em: new Date(Date.now() + VALIDADE_S * 1000).toISOString() },
-    200,
-    origem,
+  const urls = await assinar(
+    admin,
+    pecas
+      .flatMap((p) => p.arquivos ?? [])
+      .filter((a): a is Arte & { caminho: string } => Boolean(a.caminho))
+      .map((a) => ({ chave: a.id, caminho: a.caminho })),
   );
+  if (!urls) return resposta({ erro: 'Falha ao assinar as artes.' }, 500, origem);
+  return resposta({ urls, expira_em: Object.keys(urls).length ? expira_em : null }, 200, origem);
 });

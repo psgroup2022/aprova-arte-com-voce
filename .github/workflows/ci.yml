@@ -56,6 +56,17 @@ jobs:
       - run: npm ci
       - run: npm run test
 
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Aplica todas as migrations num Postgres descartável do próprio runner e
+      # roda supabase/tests/*.sql. Não toca em banco remoto.
+      - name: Testar migrations
+        run: |
+          export PATH="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1):$PATH"
+          bash scripts/testar-migrations.sh
+
   coverage:
     runs-on: ubuntu-latest
     needs: typecheck

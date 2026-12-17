@@ -21,6 +21,16 @@ const TrocarSenha = lazy(() =>
 const AprovacaoPublica = lazy(() =>
   import('./pages/AprovacaoPublica').then((m) => ({ default: m.AprovacaoPublica })),
 );
+const CriarPauta = lazy(() =>
+  import('./pages/CriarPauta').then((m) => ({ default: m.CriarPauta })),
+);
+const MontarPauta = lazy(() =>
+  import('./pages/MontarPauta').then((m) => ({ default: m.MontarPauta })),
+);
+const Clientes = lazy(() => import('./pages/Clientes').then((m) => ({ default: m.Clientes })));
+const PortalCliente = lazy(() =>
+  import('./pages/PortalCliente').then((m) => ({ default: m.PortalCliente })),
+);
 import NotFound from './pages/NotFound';
 
 const queryClient = new QueryClient();
@@ -85,6 +95,35 @@ const App = () => (
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/criar-pauta"
+                element={
+                  <ProtectedRoute>
+                    <CriarPauta />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/montar/:id"
+                element={
+                  <ProtectedRoute>
+                    <MontarPauta />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/clientes"
+                element={
+                  <ProtectedRoute>
+                    <Clientes />
+                  </ProtectedRoute>
+                }
+              />
+              {/* O portal de cada cliente: /brb, /vwpp... Fica por último entre
+                  as rotas com nome: o React Router prefere o caminho fixo, então
+                  /equipe nunca cai aqui, e o banco recusa slug com nome de rota.
+                  Sem a chave no `#`, não mostra nada. */}
+              <Route path="/:slug" element={<PortalCliente />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -1,3 +1,5 @@
+import type { MarcaCliente } from '@/lib/temasCliente';
+
 /**
  * O que o cliente recebe pelo link.
  *
@@ -76,6 +78,9 @@ export interface PautaPublica {
     /** Até quando o link abre. Nulo = sem prazo. Ausente antes da migration
      *  20261217120000. */
     link_expira_em?: string | null;
+    /** Marca do cliente para a tela co-branded. Ausente antes da migration
+     *  20261218120000 ou sem cliente no cadastro: tema padrão. */
+    marca?: MarcaCliente | null;
   };
   pecas: PecaPublica[];
 }

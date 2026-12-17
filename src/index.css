@@ -133,3 +133,10 @@ All colors MUST be HSL.
     text-wrap: pretty;
   }
 }
+
+/* Tema de cliente sem itálico (manual da BRB): vale para a tela inteira,
+   inclusive <em>/<i> e placeholders. */
+.sem-italico,
+.sem-italico * {
+  font-style: normal !important;
+}

@@ -38,7 +38,11 @@ export const LinkDoCliente = ({ pauta }: { pauta: EstadoDoLink }) => {
     ? `${window.location.origin}/aprovacao/${pauta.token_publico}`
     : '';
 
-  const atualizar = () => queryClient.invalidateQueries({ queryKey: ['pauta', pauta.id] });
+  const atualizar = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['pauta', pauta.id] }),
+      queryClient.invalidateQueries({ queryKey: ['montar-pauta', pauta.id] }),
+    ]);
 
   const revogar = useMutation({
     mutationFn: async () => {
