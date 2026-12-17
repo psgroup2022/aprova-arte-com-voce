@@ -374,8 +374,8 @@ export const AprovacaoPublica = () => {
             <Link2Off className="mx-auto h-8 w-8 text-muted-foreground" />
             <h1 className="text-lg font-semibold">Este link não abre nenhuma pauta</h1>
             <p className="text-sm text-muted-foreground">
-              Ele pode ter sido revogado ou substituído por um mais recente. Peça um novo link a
-              quem enviou.
+              A pauta pode ainda não ter sido publicada, ou o link foi revogado ou substituído por
+              um mais recente. Peça um novo link a quem enviou.
             </p>
           </CardContent>
         </Card>
