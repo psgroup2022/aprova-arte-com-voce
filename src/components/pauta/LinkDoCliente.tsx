@@ -29,7 +29,14 @@ const formatar = (iso: string) =>
     minute: '2-digit',
   });
 
-export const LinkDoCliente = ({ pauta }: { pauta: EstadoDoLink }) => {
+export const LinkDoCliente = ({
+  pauta,
+  naoPublicada = false,
+}: {
+  pauta: EstadoDoLink;
+  /** Nenhuma versão no ar: o link existe, mas ainda não abre nada. */
+  naoPublicada?: boolean;
+}) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [dias, setDias] = useState<number | null>(30);
@@ -104,6 +111,16 @@ export const LinkDoCliente = ({ pauta }: { pauta: EstadoDoLink }) => {
       <p className="text-xs text-muted-foreground" data-testid="situacao-link">
         {legenda[situacao]}
       </p>
+
+      {situacao === 'ativo' && naoPublicada && (
+        <p
+          className="rounded-md border border-warning/50 bg-warning/10 px-2 py-1.5 text-xs"
+          data-testid="link-nao-publicado"
+        >
+          <strong>Ainda não publicada.</strong> O link só abre depois de “Publicar para o cliente”;
+          antes disso o cliente vê “Este link não abre nenhuma pauta”.
+        </p>
+      )}
 
       {situacao === 'ativo' && (
         <div className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { caminhoDaArte } from './caminhoDaArte';
 
 /**
  * Montar uma pauta pelo painel, sem o squad.
@@ -198,6 +199,49 @@ export const carregarPecas = async (client: Cliente, versaoId: string): Promise<
     .order('ordem', { ascending: true });
   falhar(error);
   return ((data ?? []) as LinhaBloco[]).map(paraPeca);
+};
+
+/** Validade das URLs assinadas do painel (a tela recarrega antes de vencer). */
+export const VALIDADE_ASSINATURA_S = 60 * 60;
+
+/**
+ * Troca a URL gravada de cada arte por uma assinada.
+ *
+ * O bucket `pauta-arquivos` é privado: a URL `/object/public/…` que fica em
+ * `bloco_arquivos.url` devolve 400. A policy `pauta_arquivos_membros_leem`
+ * deixa o membro logado assinar. Uma chamada só para todas as peças; se falhar,
+ * fica a URL de antes (a arte aparece quebrada, mas a tela não cai).
+ */
+export const assinarArtes = async <T extends Pick<Peca, 'artes'>>(
+  client: Cliente,
+  ...listas: T[][]
+): Promise<T[][]> => {
+  const caminhos = [
+    ...new Set(
+      listas
+        .flat()
+        .flatMap((p) => p.artes.map((a) => caminhoDaArte(a.url)))
+        .filter((c): c is string => Boolean(c)),
+    ),
+  ];
+  if (caminhos.length === 0 || !client.storage) return listas;
+  const { data, error } = await client.storage
+    .from(BUCKET_ARTES)
+    .createSignedUrls(caminhos, VALIDADE_ASSINATURA_S);
+  if (error || !data) return listas;
+  const assinada = new Map<string, string>();
+  data.forEach((s, i) => {
+    if (s.signedUrl && !s.error) assinada.set(caminhos[i], s.signedUrl);
+  });
+  return listas.map((pecas) =>
+    pecas.map((p) => ({
+      ...p,
+      artes: p.artes.map((a) => {
+        const url = assinada.get(caminhoDaArte(a.url) ?? '');
+        return url ? { ...a, url } : a;
+      }),
+    })),
+  );
 };
 
 export const carregarApontamentos = async (

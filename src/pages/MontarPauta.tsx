@@ -58,7 +58,7 @@ export const MontarPauta = () => {
         pecasEmEdicao={d.pecasEmEdicao}
         pecasAtivas={d.pecasAtivas}
         apontamentos={d.apontamentos}
-        cartaoDoLink={<LinkDoCliente pauta={d.pauta} />}
+        cartaoDoLink={<LinkDoCliente pauta={d.pauta} naoPublicada={!d.ativa} />}
         linkDoCliente={link}
         erro={erro}
         ocupado={{

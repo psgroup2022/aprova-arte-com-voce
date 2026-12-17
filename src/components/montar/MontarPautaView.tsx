@@ -94,7 +94,7 @@ export const MontarPautaView = (props: MontarPautaViewProps) => {
         icone: <GitBranchPlus className="h-4 w-4" />,
         texto: ativa
           ? `Editando o rascunho V${modo.versao.numero_versao}. O cliente ainda vê a V${ativa.numero_versao}. Peça alterada volta para “aguardando cliente”; as outras mantêm a decisão.`
-          : `Rascunho V${modo.versao.numero_versao}: o cliente ainda não vê nada. Publique quando as peças estiverem prontas.`,
+          : `Rascunho V${modo.versao.numero_versao}: o cliente ainda não vê nada, e o link dele ainda não abre. Publique quando as peças estiverem prontas.`,
       };
     if (modo.modo === 'vazia')
       return {
@@ -158,7 +158,18 @@ export const MontarPautaView = (props: MontarPautaViewProps) => {
           data-testid="faixa-modo"
         >
           <span className="mt-0.5">{faixa.icone}</span>
-          <span>{faixa.texto}</span>
+          <span className="flex-1">{faixa.texto}</span>
+          {modo.modo === 'editando' && !ativa && pecasEmEdicao.length > 0 && (
+            <Button
+              size="sm"
+              className="-my-1 flex-none"
+              onClick={props.onPublicar}
+              disabled={ocupado.publicando}
+              data-testid="publicar-na-faixa"
+            >
+              <Send className="mr-1 h-4 w-4" /> Publicar para o cliente
+            </Button>
+          )}
         </div>
       )}
 

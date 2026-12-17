@@ -5,6 +5,8 @@ import { nomeEmJpeg, redimensionarImagem } from '@/lib/redimensionarImagem';
 import {
   adicionarArtes,
   adicionarPeca,
+  assinarArtes,
+  VALIDADE_ASSINATURA_S,
   atualizarPeca,
   carregarApontamentos,
   carregarPecas,
@@ -84,16 +86,25 @@ export const useMontarPauta = (pautaId: string, client: Cliente = supabaseUntype
           ? await carregarPecas(client, modo.versao.id)
           : pecasAtivas;
 
+      // Bucket privado: a tela mostra as artes por URL assinada.
+      const [ativasAssinadas, emEdicaoAssinadas] = await assinarArtes(
+        client,
+        pecasAtivas,
+        pecasEmEdicao,
+      );
+
       return {
         pauta: pauta as PautaMontagem,
         versoes: lista,
         ativa,
         modo,
-        pecasAtivas,
-        pecasEmEdicao,
+        pecasAtivas: ativasAssinadas,
+        pecasEmEdicao: emEdicaoAssinadas,
         apontamentos,
       };
     },
+    // Reassina antes de a URL vencer.
+    refetchInterval: (VALIDADE_ASSINATURA_S - 10 * 60) * 1000,
   });
 
   const recarregar = () => queryClient.invalidateQueries({ queryKey: chave });
