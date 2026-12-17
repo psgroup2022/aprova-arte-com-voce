@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import {
   AVISO_CONTA_SERVICO,
   MENSAGEM_CONTA_SERVICO,
-  consumirAvisoLogin,
+  apagarAvisoLogin,
+  lerAvisoLogin,
   ehContaDeServico,
   sair,
 } from '@/lib/sessao';
@@ -25,7 +26,13 @@ export const Auth = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   // Aviso deixado por uma saída forçada (ex.: tentativa com a conta do bot).
-  const [aviso] = useState(() => consumirAvisoLogin());
+  // O inicializador só lê: o React pode descartar uma renderização e rodá-lo de
+  // novo, e se ele apagasse, a segunda leitura voltaria vazia (foi o que
+  // aconteceu em produção). Apagar fica para o efeito, que roda uma vez montado.
+  const [aviso] = useState(() => lerAvisoLogin());
+  useEffect(() => {
+    if (aviso) apagarAvisoLogin();
+  }, [aviso]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
