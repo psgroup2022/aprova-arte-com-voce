@@ -90,6 +90,11 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build
+        # A CI compila contra o Supabase falso de cima (localhost), e o
+        # prebuild recusa isso de propósito. Este artefato só confere que o
+        # build fecha; quem publica é a Vercel, com o ambiente real.
+        env:
+          MIRACHECK_BUILD_LOCAL: "1"
         run: npm run build
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
