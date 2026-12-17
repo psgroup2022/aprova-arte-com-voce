@@ -3,6 +3,10 @@ import { Layout } from '@/components/Layout';
 import { PautaCard } from '@/components/PautaCard';
 import { usePautas } from '@/hooks/usePautas';
 import { useAuth } from '@/hooks/useAuth';
+import { useProfile } from '@/hooks/useProfile';
+import { useQuery } from '@tanstack/react-query';
+import { supabaseUntyped } from '@/integrations/supabase/untyped';
+import { carregarCapas } from '@/lib/capasPautas';
 import { Button } from '@/components/ui/button';
 import {
   Loader2,
@@ -22,6 +26,20 @@ import { Input } from '@/components/ui/input';
 export const Dashboard = () => {
   const { user, loading: authLoading } = useAuth();
   const { pautas, isLoading, error, deletePauta, isDeleting } = usePautas();
+  // Excluir é só de admin (política `pautas_delete`); para os outros o item nem aparece.
+  const { isAdmin } = useProfile();
+
+  const idsPautas = React.useMemo(() => (pautas ?? []).map((p) => p.id).sort(), [pautas]);
+  // Capa por URL assinada: o bucket é privado, a URL gravada não abre mais.
+  const { data: capas } = useQuery({
+    queryKey: ['capas-pautas', idsPautas],
+    queryFn: () => carregarCapas(supabaseUntyped, idsPautas),
+    enabled: idsPautas.length > 0,
+    retry: false,
+    staleTime: 45 * 60 * 1000,
+    refetchInterval: 45 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
 
   // Calculate stats
   const stats = React.useMemo(() => {
@@ -220,9 +238,10 @@ export const Dashboard = () => {
                   cliente: pauta.cliente,
                   status: pauta.status,
                   prazo: pauta.data_prazo || '',
-                  imagens: [],
+                  imagens: capas?.[pauta.id]?.miniaturas ?? [],
+                  totalArtes: capas?.[pauta.id]?.total ?? 0,
                 }}
-                onDelete={() => deletePauta(pauta.id)}
+                onDelete={isAdmin ? () => deletePauta(pauta.id) : undefined}
                 isDeleting={isDeleting}
               />
             ))}

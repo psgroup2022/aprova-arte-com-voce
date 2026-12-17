@@ -2,6 +2,62 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Pauta, CreatePautaData, UpdatePautaData } from '@/types/database';
 import { useToast } from '@/hooks/use-toast';
+import { caminhoDaArte } from '@/lib/caminhoDaArte';
+import { BUCKET_ARTES } from '@/lib/montarPauta';
+
+export const PAUTA_NAO_EXCLUIDA =
+  'A pauta não foi excluída: só um admin pode excluir. Confira com que conta você entrou.';
+
+/** URLs de todas as artes da pauta, em todas as versões. */
+const urlsDasArtes = async (pautaId: string): Promise<string[]> => {
+  const { data, error } = await supabase
+    .from('pauta_versoes')
+    .select('blocos_material(bloco_itens(bloco_arquivos(url)))')
+    .eq('pauta_id', pautaId);
+  if (error || !data) return [];
+  type Linha = {
+    blocos_material: { bloco_itens: { bloco_arquivos: { url: string }[] }[] }[];
+  };
+  return (data as unknown as Linha[]).flatMap((v) =>
+    (v.blocos_material ?? []).flatMap((b) =>
+      (b.bloco_itens ?? []).flatMap((i) => (i.bloco_arquivos ?? []).map((a) => a.url)),
+    ),
+  );
+};
+
+/**
+ * Apaga do storage as artes da pauta excluída que nenhuma outra pauta usa.
+ * Falha aqui não desfaz a exclusão: no pior caso sobra arquivo órfão no bucket
+ * (que é privado), nunca uma pauta com arte faltando.
+ */
+const removerArtesSemUso = async (urls: string[]): Promise<void> => {
+  const unicas = [...new Set(urls)];
+  if (unicas.length === 0) return;
+
+  const { data: aindaUsadas, error } = await supabase
+    .from('bloco_arquivos')
+    .select('url')
+    .in('url', unicas);
+  if (error) {
+    console.warn('Não deu para conferir se as artes têm outro uso; ficam no storage:', error);
+    return;
+  }
+  const emUso = new Set((aindaUsadas ?? []).map((a) => a.url));
+  const caminhos = [
+    ...new Set(
+      unicas
+        .filter((u) => !emUso.has(u))
+        .map(caminhoDaArte)
+        .filter((c): c is string => c !== null),
+    ),
+  ];
+  if (caminhos.length === 0) return;
+
+  const { error: erroStorage } = await supabase.storage.from(BUCKET_ARTES).remove(caminhos);
+  if (erroStorage) {
+    console.warn('Erro ao excluir arquivos do storage:', erroStorage);
+  }
+};
 
 export const usePautas = () => {
   const { toast } = useToast();
@@ -64,69 +120,27 @@ export const usePautas = () => {
   };
 
   const deletePauta = async (id: string): Promise<void> => {
-    // Buscar arquivos dos blocos via versões. A lista plana `pauta_arquivos`
-    // era lida aqui também; saiu com a baseline da Fase 1, que a removeu.
-    const { data: versoes } = await supabase.from('pauta_versoes').select('id').eq('pauta_id', id);
+    // As artes saem do banco junto com a pauta (cascata), mas o arquivo no
+    // storage não: guardamos as URLs antes, enquanto as linhas existem.
+    const urls = await urlsDasArtes(id);
 
-    let blocoArquivosUrls: string[] = [];
-    if (versoes && versoes.length > 0) {
-      const versaoIds = versoes.map((v) => v.id);
-
-      const { data: blocos } = await supabase
-        .from('blocos_material')
-        .select('id')
-        .in('versao_id', versaoIds);
-
-      if (blocos && blocos.length > 0) {
-        const blocoIds = blocos.map((b) => b.id);
-
-        const { data: itens } = await supabase
-          .from('bloco_itens')
-          .select('id')
-          .in('bloco_id', blocoIds);
-
-        if (itens && itens.length > 0) {
-          const itemIds = itens.map((i) => i.id);
-
-          const { data: blocoArquivos } = await supabase
-            .from('bloco_arquivos')
-            .select('url')
-            .in('item_id', itemIds);
-
-          if (blocoArquivos) {
-            blocoArquivosUrls = blocoArquivos.map((a) => a.url);
-          }
-        }
-      }
-    }
-
-    // Extrair paths e excluir do storage
-    const allUrls = blocoArquivosUrls;
-
-    if (allUrls.length > 0) {
-      const paths = allUrls
-        .map((url) => {
-          // URL format: https://xxx.supabase.co/storage/v1/object/public/pauta-arquivos/path/to/file
-          const match = url.match(/\/pauta-arquivos\/(.+)$/);
-          return match ? match[1] : null;
-        })
-        .filter((path): path is string => path !== null);
-
-      if (paths.length > 0) {
-        const { error: storageError } = await supabase.storage.from('pauta-arquivos').remove(paths);
-
-        if (storageError) {
-          console.warn('Erro ao excluir arquivos do storage:', storageError);
-        }
-      }
-    }
-
-    // 4. Excluir a pauta (cascade cuida das relações)
-    const { error } = await supabase.from('pautas').delete().eq('id', id);
+    // `.select()` devolve as linhas apagadas. Sem isso, quando a política de
+    // acesso esconde a linha (só admin exclui pauta), o PostgREST responde 204
+    // e a tela anunciava "excluída" sem ter excluído nada.
+    const { data: apagadas, error } = await supabase
+      .from('pautas')
+      .delete()
+      .eq('id', id)
+      .select('id');
 
     if (error) {
       throw new Error(error.message);
     }
+    if (!apagadas || apagadas.length === 0) {
+      throw new Error(PAUTA_NAO_EXCLUIDA);
+    }
+
+    await removerArtesSemUso(urls);
   };
 
   const {

@@ -29,7 +29,7 @@ vi.mock('@/integrations/supabase/client', () => ({
         },
       delete: () => {
         deleteMock(table);
-        return { eq: () => ({ data: null, error: null }) };
+        return { eq: () => ({ select: () => ({ data: [{ id: 'p1' }], error: null }) }) };
       },
       select: (...args: any[]) => {
         selectMock(table, ...args);
