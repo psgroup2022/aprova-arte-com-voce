@@ -1,0 +1,21 @@
+-- PASSO MANUAL. NÃO mover para supabase/migrations antes da hora.
+--
+-- Fecha o bucket das artes. Depois disto, a URL pública gravada em
+-- `bloco_arquivos.url` deixa de abrir para qualquer pessoa, e a arte só chega:
+--   • ao cliente, por URL assinada (1 h) que a Edge Function `artes-assinadas`
+--     gera só para os caminhos que o token dele abre;
+--   • à equipe, por URL assinada gerada no painel (policy
+--     `pauta_arquivos_membros_leem`, da migration 20261217120000).
+--
+-- O squad NÃO quebra: ele sobe com service_role (ignora RLS e o flag público)
+-- e só grava a URL; não lê a arte por ela.
+--
+-- Pré-requisitos, nesta ordem (ver README.md ao lado):
+--   1. migration 20261217120000 aplicada;
+--   2. Edge Function `artes-assinadas` publicada e respondendo;
+--   3. front com as URLs assinadas publicado na Vercel;
+--   4. teste com um link real mostrando a arte via /storage/v1/object/sign/.
+--
+-- Desfazer: `update storage.buckets set public = true where id = 'pauta-arquivos';`
+
+update storage.buckets set public = false where id = 'pauta-arquivos';

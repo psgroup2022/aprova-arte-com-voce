@@ -19,6 +19,10 @@ export interface ArteDaPeca {
   url: string;
   tipo: 'imagem' | 'video' | 'documento';
   nome: string;
+  /** Caminho no bucket `pauta-arquivos`, quando a arte mora lá. É o que a
+   *  Edge Function `artes-assinadas` assina. Ausente antes da migration
+   *  20261217120000. */
+  caminho?: string | null;
   /** Posição do item dono desta arte. 0 é o primeiro. */
   item_ordem: number;
   item_titulo: string | null;
@@ -69,6 +73,9 @@ export interface PautaPublica {
      *  mudança posterior: revisão alterada não está mais entregue. */
     revisao_enviada_em: string | null;
     revisao_enviada_por: string | null;
+    /** Até quando o link abre. Nulo = sem prazo. Ausente antes da migration
+     *  20261217120000. */
+    link_expira_em?: string | null;
   };
   pecas: PecaPublica[];
 }

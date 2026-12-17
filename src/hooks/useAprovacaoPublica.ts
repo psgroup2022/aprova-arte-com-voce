@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase as defaultSupabase } from '@/integrations/supabase/client';
-import type { PautaPublica } from '@/types/aprovacao-publica';
+import type { PautaPublica, PecaPublica } from '@/types/aprovacao-publica';
 
 /**
  * A pauta vista pelo cliente, sem login.
@@ -17,6 +18,33 @@ import type { PautaPublica } from '@/types/aprovacao-publica';
  */
 
 export const chaveAprovacaoPublica = (token: string) => ['aprovacao-publica', token];
+export const chaveArtesAssinadas = (token: string) => ['artes-assinadas', token];
+
+/** A Edge Function assina por 1 h; renovamos antes, para a arte não sumir da
+ *  tela de quem está revisando há muito tempo. */
+const RENOVAR_ASSINATURAS_MS = 45 * 60 * 1000;
+
+interface ArtesAssinadas {
+  urls: Record<string, string>;
+}
+
+/**
+ * Troca a URL pública de cada arte pela assinada, quando houver.
+ *
+ * Sem assinatura (função ainda não publicada, falha de rede, arte fora do
+ * bucket) a URL original fica. Enquanto o bucket for público ela abre; depois
+ * de fechado, não — e é por isso que o bucket só fecha com a função no ar.
+ */
+export const aplicarAssinaturas = (
+  pecas: PecaPublica[],
+  urls: Record<string, string> | undefined,
+) =>
+  !urls || Object.keys(urls).length === 0
+    ? pecas
+    : pecas.map((p) => ({
+        ...p,
+        arquivos: p.arquivos.map((a) => (urls[a.id] ? { ...a, url: urls[a.id] } : a)),
+      }));
 
 type Cliente = typeof defaultSupabase;
 
@@ -27,16 +55,42 @@ export const useAprovacaoPublica = (token: string, client: Cliente = defaultSupa
   const consulta = useQuery({
     queryKey: chave,
     queryFn: async (): Promise<PautaPublica | null> => {
-      const { data, error } = await (client.rpc as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)('pauta_publica', { p_token: token });
+      const { data, error } = await (
+        client.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: unknown }>
+      )('pauta_publica', { p_token: token });
       if (error) throw error as Error;
       // Token desconhecido, curto demais ou pauta sem versão ativa: a função
       // devolve nulo, não erro. Link inválido não é falha de rede.
-      return (data as unknown as PautaPublica | null) ?? null;
+      return (data as PautaPublica | null) ?? null;
     },
     enabled: Boolean(token),
     // Link errado não melhora com insistência, e cada tentativa é uma consulta
     // por token na porta de entrada pública.
     retry: false,
+  });
+
+  // URLs assinadas das artes. Separadas da pauta porque vencem em 1 h e a
+  // pauta não: decidir ou comentar atualiza a pauta sem precisar reassinar.
+  const temArtes = Boolean(consulta.data?.pecas.some((p) => p.arquivos.some((a) => a.caminho)));
+  const assinaturas = useQuery({
+    queryKey: chaveArtesAssinadas(token),
+    queryFn: async (): Promise<ArtesAssinadas> => {
+      const functions = (client as { functions?: Cliente['functions'] }).functions;
+      if (!functions) return { urls: {} };
+      const resposta: { data: ArtesAssinadas | null; error: unknown } =
+        await functions.invoke<ArtesAssinadas>('artes-assinadas', { body: { token } });
+      const { data, error } = resposta;
+      if (error || !data) return { urls: {} };
+      return { urls: data.urls ?? {} };
+    },
+    enabled: Boolean(token) && temArtes,
+    retry: false,
+    staleTime: RENOVAR_ASSINATURAS_MS,
+    refetchInterval: RENOVAR_ASSINATURAS_MS,
+    refetchOnWindowFocus: false,
   });
 
   const guardar = (nova: unknown) => {
@@ -50,7 +104,12 @@ export const useAprovacaoPublica = (token: string, client: Cliente = defaultSupa
       nota?: string;
       por: string;
     }) => {
-      const { data, error } = await (client.rpc as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)('decidir_bloco', {
+      const { data, error } = await (
+        client.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: unknown }>
+      )('decidir_bloco', {
         p_token: token,
         p_bloco_id: args.blocoId,
         p_status: args.status,
@@ -73,7 +132,12 @@ export const useAprovacaoPublica = (token: string, client: Cliente = defaultSupa
       texto: string;
       por: string;
     }) => {
-      const { data, error } = await (client.rpc as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)('comentar_bloco', {
+      const { data, error } = await (
+        client.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: unknown }>
+      )('comentar_bloco', {
         p_token: token,
         p_bloco_id: args.blocoId,
         p_arquivo_id: args.arquivoId,
@@ -97,7 +161,12 @@ export const useAprovacaoPublica = (token: string, client: Cliente = defaultSupa
    */
   const enviarRevisao = useMutation({
     mutationFn: async (args: { por: string }) => {
-      const { data, error } = await (client.rpc as unknown as (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)('enviar_revisao', {
+      const { data, error } = await (
+        client.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: unknown }>
+      )('enviar_revisao', {
         p_token: token,
         p_por: args.por,
       });
@@ -107,7 +176,12 @@ export const useAprovacaoPublica = (token: string, client: Cliente = defaultSupa
     onSuccess: guardar,
   });
 
-  const pecas = consulta.data?.pecas ?? [];
+  const pecasDoBanco = consulta.data?.pecas;
+  const urlsAssinadas = assinaturas.data?.urls;
+  const pecas = useMemo(
+    () => aplicarAssinaturas(pecasDoBanco ?? [], urlsAssinadas),
+    [pecasDoBanco, urlsAssinadas],
+  );
   const decididas = pecas.filter((p) => p.decisao !== 'pendente').length;
 
   return {
@@ -124,6 +198,8 @@ export const useAprovacaoPublica = (token: string, client: Cliente = defaultSupa
     /** A revisão foi entregue e nada mudou depois dela. */
     entregue: Boolean(consulta.data?.pauta.revisao_enviada_em),
     entreguePor: consulta.data?.pauta.revisao_enviada_por ?? '',
+    /** Até quando o link abre. Nulo = sem prazo. */
+    linkExpiraEm: consulta.data?.pauta.link_expira_em ?? null,
     decidir,
     comentar,
     enviarRevisao,

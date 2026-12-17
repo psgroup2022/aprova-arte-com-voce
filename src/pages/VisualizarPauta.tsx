@@ -10,6 +10,8 @@ import { ApprovalActions } from '@/components/pauta/ApprovalActions';
 import { CommentsSection } from '@/components/pauta/CommentsSection';
 import { LoadingState } from '@/components/pauta/LoadingState';
 import { NotFoundState } from '@/components/pauta/NotFoundState';
+import { LinkDoCliente } from '@/components/pauta/LinkDoCliente';
+import type { EstadoDoLink } from '@/lib/linkDoCliente';
 
 export const VisualizarPauta = () => {
   const { id } = useParams();
@@ -77,6 +79,10 @@ export const VisualizarPauta = () => {
 
         {/* Feedback Section */}
         <div className="w-full md:w-2/5 border-l flex flex-col md:sticky md:top-[81px] md:self-start md:h-[calc(100vh-81px)] md:overflow-y-auto">
+          {/* `select('*')` já traz as colunas do link; os tipos gerados é que
+              ainda não as conhecem. */}
+          <LinkDoCliente pauta={pauta as unknown as EstadoDoLink} />
+
           <ApprovalActions
             selectedApproval={selectedApproval}
             onApprovalClick={handleApprovalClick}

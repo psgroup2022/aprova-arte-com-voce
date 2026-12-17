@@ -244,4 +244,81 @@ describe('useAprovacaoPublica', () => {
     expect(enviado?.args.p_x).toBe(80);
     expect(enviado?.args.p_y).toBe(12);
   });
+  describe('artes por URL assinada', () => {
+    const arte = (id: string, caminho: string | null) => ({
+      id,
+      url: `https://x.supabase.co/storage/v1/object/public/pauta-arquivos/${id}.jpg`,
+      tipo: 'imagem' as const,
+      nome: `${id}.jpg`,
+      caminho,
+      item_ordem: 0,
+      item_titulo: null,
+    });
+
+    it('troca a URL pública pela assinada que a Edge Function devolve', async () => {
+      const { client } = fakeCliente({
+        pauta_publica: {
+          data: carga([peca({ arquivos: [arte('a1', 'run/a1.jpg'), arte('a2', 'run/a2.jpg')] })]),
+          error: null,
+        },
+      });
+      const invocacoes: Array<{ nome: string; body: unknown }> = [];
+      const comFuncao = {
+        ...client,
+        functions: {
+          invoke: (nome: string, opts: { body: unknown }) => {
+            invocacoes.push({ nome, body: opts.body });
+            return Promise.resolve({ data: { urls: { a1: 'https://assinada/a1' } }, error: null });
+          },
+        },
+      };
+      const { result } = montar(comFuncao);
+
+      await waitFor(() =>
+        expect(result.current.pecas[0]?.arquivos[0].url).toBe('https://assinada/a1'),
+      );
+      // Sem assinatura para a2: fica a URL de antes.
+      expect(result.current.pecas[0].arquivos[1].url).toContain('/object/public/');
+      expect(invocacoes).toEqual([{ nome: 'artes-assinadas', body: { token: TOKEN } }]);
+    });
+
+    it('mantém a URL original quando a função falha', async () => {
+      const { client } = fakeCliente({
+        pauta_publica: {
+          data: carga([peca({ arquivos: [arte('a1', 'run/a1.jpg')] })]),
+          error: null,
+        },
+      });
+      const comFalha = {
+        ...client,
+        functions: {
+          invoke: () => Promise.resolve({ data: null, error: new Error('404') }),
+        },
+      };
+      const { result } = montar(comFalha);
+
+      await waitFor(() => expect(result.current.carregando).toBe(false));
+      expect(result.current.pecas[0].arquivos[0].url).toContain('/object/public/');
+    });
+
+    it('não chama a função quando nenhuma arte está no bucket', async () => {
+      const { client } = fakeCliente({
+        pauta_publica: { data: carga([peca({ arquivos: [arte('a1', null)] })]), error: null },
+      });
+      let chamou = false;
+      const espiao = {
+        ...client,
+        functions: {
+          invoke: () => {
+            chamou = true;
+            return Promise.resolve({ data: { urls: {} }, error: null });
+          },
+        },
+      };
+      const { result } = montar(espiao);
+
+      await waitFor(() => expect(result.current.carregando).toBe(false));
+      expect(chamou).toBe(false);
+    });
+  });
 });
